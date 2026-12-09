@@ -1,0 +1,1 @@
+# photobooth-blue-theme
