@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Optical Scan Photobooth</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+
+    .font-mono-booth {
+      font-family: 'Space Mono', monospace;
+    }
+
+    @keyframes scanSweep {
+      0% {
+        top: 0%;
+        opacity: 0.9;
+      }
+      50% {
+        top: 96%;
+        opacity: 1;
+      }
+      100% {
+        top: 0%;
+        opacity: 0.9;
+      }
+    }
+
+    .laser-beam {
+      animation: scanSweep 2.1s ease-in-out infinite;
+      box-shadow: 0 0 18px 4px rgba(239, 68, 68, 0.75), 0 0 36px 8px rgba(244, 63, 94, 0.35);
+    }
+
+    .tactile-btn {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+
+    .tactile-btn:active {
+      transform: translateY(2px);
+    }
+
+    .checker-bg {
+      background-image:
+        linear-gradient(45deg, rgba(148, 163, 184, 0.12) 25%, transparent 25%),
+        linear-gradient(-45deg, rgba(148, 163, 184, 0.12) 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, rgba(148, 163, 184, 0.12) 75%),
+        linear-gradient(-45deg, transparent 75%, rgba(148, 163, 184, 0.12) 75%);
+      background-size: 18px 18px;
+      background-position: 0 0, 0 9px, 9px -9px, -9px 0;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <div class="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6">
+    <!-- Top Booth Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-xl mb-5">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-sky-400 via-blue-600 to-indigo-700 flex items-center justify-center text-white font-bold shadow-md">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight text-white">Optical Scan Photobooth</h1>
+          <p class="text-xs text-slate-400">Scan photos, customize blue scrapbook templates &amp; export high-res PNG</p>
+        </div>
+      </div>
+
+      <div class="flex items-center flex-wrap gap-2.5">
+        <div id="status-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-slate-800/90 border border-slate-700 text-xs font-mono-booth text-emerald-300">
+          <span id="status-dot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="status-text">READY // LOAD PHOTO</span>
+        </div>
+
+        <button
+          id="sound-toggle-btn"
+          type="button"
+          class="tactile-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-slate-200 cursor-pointer"
+          aria-pressed="true"
+        >
+          <span id="sound-icon">🔊</span>
+          <span id="sound-label">SFX On</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Notification Banner -->
+    <div id="message-banner" class="hidden mb-4 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-between gap-3">
+      <span id="message-text"></span>
+      <button id="close-message-btn" type="button" class="text-xs opacity-75 hover:opacity-100 px-2 py-0.5 rounded bg-black/20 cursor-pointer">Dismiss</button>
+    </div>
+
+    <!-- Main 3-Column Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- LEFT COLUMN: Scanner Deck & Upload -->
+      <section class="lg:col-span-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">1. Optical Scanner Bed</h2>
+          <span id="scan-counter" class="text-xs font-mono-booth text-sky-400">SCANS: 0 / 4</span>
+        </div>
+
+        <div
+          id="drop-zone"
+          class="relative rounded-2xl border-2 border-dashed border-slate-700 hover:border-sky-400/70 bg-slate-950/80 overflow-hidden transition-colors"
+        >
+          <input id="file-input" type="file" accept="image/*" class="hidden" />
+
+          <div class="relative w-full aspect-[4/3] flex items-center justify-center overflow-hidden bg-slate-950">
+            <img
+              id="source-preview"
+              src=""
+              alt="Source photo preview for optical scanning"
+              class="w-full h-full object-cover hidden transition-all duration-300"
+            />
+
+            <div id="empty-state" class="p-6 text-center space-y-3">
+              <div class="mx-auto w-12 h-12 rounded-2xl bg-slate-800/90 border border-slate-700 flex items-center justify-center text-sky-400">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                </svg>
+              </div>
+              <div>
+                <p class="text-sm font-medium text-slate-200">Drop a picture here or browse</p>
+                <p class="text-xs text-slate-400 mt-1">Supports PNG, JPG, WEBP • Or load sample</p>
+              </div>
+              <div class="flex items-center justify-center gap-2 pt-1 flex-wrap">
+                <button
+                  id="browse-btn"
+                  type="button"
+                  class="tactile-btn px-3.5 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-semibold shadow-md cursor-pointer"
+                >
+                  Choose Picture
+                </button>
+                <button
+                  id="sample-btn"
+                  type="button"
+                  class="tactile-btn px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium cursor-pointer"
+                >
+                  Load Sample Photo
+                </button>
+              </div>
+            </div>
+
+            <div id="scanner-overlay" class="hidden pointer-events-none absolute inset-0 bg-rose-500/5">
+              <div class="laser-beam absolute left-0 right-0 h-1 bg-gradient-to-r from-transparent via-rose-400 to-transparent"></div>
+              <div class="absolute top-3 left-3 px-2.5 py-1 rounded-md bg-slate-950/85 border border-rose-500/40 text-[11px] font-mono-booth text-rose-300">
+                OPTICAL SWEEP ACTIVE...
+              </div>
+            </div>
+
+            <div id="flash-overlay" class="hidden pointer-events-none absolute inset-0 bg-white opacity-0 transition-opacity duration-200"></div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            id="scan-capture-btn"
+            type="button"
+            class="tactile-btn flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-gradient-to-r from-sky-400 to-blue-500 hover:from-sky-300 hover:to-blue-400 text-slate-950 font-bold text-sm shadow-lg cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <span>⚡</span>
+            <span id="scan-btn-label">Scan &amp; Capture Shot</span>
+          </button>
+
+          <button
+            id="change-photo-btn"
+            type="button"
+            class="tactile-btn flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-medium text-sm cursor-pointer"
+          >
+            <span>📁</span>
+            <span>Replace Photo</span>
+          </button>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Scanned Shots Tray</span>
+            <button id="clear-shots-btn" type="button" class="text-xs text-rose-400 hover:text-rose-300 cursor-pointer">Clear Shots</button>
+          </div>
+          <div id="shots-tray" class="grid grid-cols-4 gap-2"></div>
+        </div>
+      </section>
+
+      <!-- MIDDLE COLUMN: Templates, Filters, Caption & Stickers -->
+      <section class="lg:col-span-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl space-y-5">
+        <!-- Template Picker -->
+        <div>
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300 mb-2.5">2. Booth Template</h2>
+          <div id="template-buttons" class="grid grid-cols-1 gap-2">
+            <button data-template="bunny-gingham" type="button" class="tpl-btn tactile-btn text-left px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:border-slate-500 text-xs cursor-pointer">
+              <div class="font-semibold text-slate-100">🐰 Blue Bunny &amp; Gingham Strip</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Corduroy &amp; gingham collage • 3-shot strip + player</div>
+            </button>
+            <button data-template="plush-lace" type="button" class="tpl-btn tactile-btn text-left px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:border-slate-500 text-xs cursor-pointer">
+              <div class="font-semibold text-slate-100">🎀 Powder Plush &amp; Lace Frames</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Ice-blue plush backdrop • 3 lace frames + music card</div>
+            </button>
+            <button data-template="gingham-polaroid" type="button" class="tpl-btn tactile-btn text-left px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:border-slate-500 text-xs cursor-pointer">
+              <div class="font-semibold text-slate-100">📷 Gingham &amp; Polaroid Scrapbook</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Stripe &amp; gingham grid • tilted instant frames + note</div>
+            </button>
+            <button data-template="classic-strip" type="button" class="tpl-btn tactile-btn text-left px-3 py-2.5 rounded-xl border border-slate-700 bg-slate-800/80 hover:border-slate-500 text-xs cursor-pointer">
+              <div class="font-semibold text-slate-100">🎞️ Classic 4-Shot Booth Strip</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Clean vertical photobooth strip</div>
+            </button>
+          </div>
+        </div>
+
+        <!-- Template Accent / Tint Customization -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">3. Customize Template</h2>
+            <label class="flex items-center gap-1.5 text-xs text-slate-300 cursor-pointer select-none">
+              <input id="decor-toggle" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-sky-500" />
+              <span>Template Art</span>
+            </label>
+          </div>
+
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="text-xs text-slate-400 mr-1">Blue Theme:</span>
+            <button data-theme="cobalt" type="button" class="theme-btn w-6 h-6 rounded-full bg-blue-600 border-2 border-white cursor-pointer" title="Cobalt Blue"></button>
+            <button data-theme="sky" type="button" class="theme-btn w-6 h-6 rounded-full bg-sky-400 border-2 border-transparent cursor-pointer" title="Powder Sky"></button>
+            <button data-theme="periwinkle" type="button" class="theme-btn w-6 h-6 rounded-full bg-indigo-500 border-2 border-transparent cursor-pointer" title="Periwinkle"></button>
+            <button data-theme="navy" type="button" class="theme-btn w-6 h-6 rounded-full bg-slate-800 border-2 border-transparent cursor-pointer" title="Midnight Navy"></button>
+          </div>
+
+          <div>
+            <span class="block text-xs text-slate-400 mb-1.5">Photo Filter</span>
+            <div id="style-buttons" class="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+              <button data-style="soft-pastel" type="button" class="style-btn tactile-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium cursor-pointer">Soft Pastel</button>
+              <button data-style="warm-vintage" type="button" class="style-btn tactile-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium cursor-pointer">Warm Vintage</button>
+              <button data-style="classic-bw" type="button" class="style-btn tactile-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium cursor-pointer">Classic B&amp;W</button>
+              <button data-style="neon-pop" type="button" class="style-btn tactile-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium cursor-pointer">Neon Pop</button>
+              <button data-style="film-grain" type="button" class="style-btn tactile-btn px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800/80 text-xs font-medium cursor-pointer">Film Grain</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Caption & Stamp -->
+        <div class="space-y-2">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">4. Caption &amp; Stamp</h2>
+          <input
+            id="caption-input"
+            type="text"
+            maxlength="36"
+            placeholder="Add booth caption..."
+            value="BLUE DAY // SCAN BOOTH"
+            class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-sky-400 focus:outline-none text-xs text-slate-100"
+          />
+          <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input id="date-stamp-checkbox" type="checkbox" checked class="rounded border-slate-600 bg-slate-800 text-sky-500" />
+            <span>Include optical date/time stamp</span>
+          </label>
+        </div>
+
+        <!-- Custom Draggable Stickers -->
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">5. Custom Stickers</h2>
+            <button id="clear-stickers-btn" type="button" class="text-xs text-slate-400 hover:text-rose-300 cursor-pointer">Clear</button>
+          </div>
+          <p class="text-[11px] text-slate-400 mb-2">Click to add, then drag directly on the preview.</p>
+          <div id="sticker-palette" class="grid grid-cols-6 gap-1.5">
+            <button data-sticker="🎀" type="button" class="sticker-add-btn tactile-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-base cursor-pointer">🎀</button>
+            <button data-sticker="🐰" type="button" class="sticker-add-btn tactile-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-base cursor-pointer">🐰</button>
+            <button data-sticker="⭐" type="button" class="sticker-add-btn tactile-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-base cursor-pointer">⭐</button>
+            <button data-sticker="💙" type="button" class="sticker-add-btn tactile-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-base cursor-pointer">💙</button>
+            <button data-sticker="✨" type="button" class="sticker-add-btn tactile-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-base cursor-pointer">✨</button>
+            <button data-sticker="🦋" type="button" class="sticker-add-btn tactile-btn p-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-base cursor-pointer">🦋</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN: Live Photobooth Print Preview & PNG Export -->
+      <section class="lg:col-span-4 bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 shadow-xl flex flex-col items-center space-y-4">
+        <div class="w-full flex items-center justify-between">
+          <h2 class="text-sm font-semibold uppercase tracking-wider text-slate-300">6. Booth Print Output</h2>
+          <span class="text-xs font-mono-booth text-slate-400">PNG READY</span>
+        </div>
+
+        <div id="print-stage" class="relative w-full max-w-[360px] rounded-2xl checker-bg border border-slate-800 p-3 flex items-center justify-center overflow-hidden">
+          <canvas id="booth-canvas" width="720" height="1280" class="w-full h-auto rounded-lg shadow-2xl block"></canvas>
+          <div id="stickers-layer" class="absolute inset-3 pointer-events-none"></div>
+        </div>
+
+        <button
+          id="download-png-btn"
+          type="button"
+          class="tactile-btn w-full max-w-[360px] flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm shadow-lg cursor-pointer"
+        >
+          <span>⬇️</span>
+          <span>Download Photobooth PNG</span>
+        </button>
+      </section>
+    </div>
+  </div>
+
+  <script>
+    const THEMES = {
+      cobalt: {
+        primary: '#2563eb',
+        deep: '#1e3a8a',
+        soft: '#dbeafe',
+        wash: '#eff6ff',
+        accent: '#60a5fa'
+      },
+      sky: {
+        primary: '#0284c7',
+        deep: '#1e40af',
+        soft: '#e0f2fe',
+        wash: '#f0f9ff',
+        accent: '#7dd3fc'
+      },
+      periwinkle: {
+        primary: '#4f46e5',
+        deep: '#312e81',
+        soft: '#e0e7ff',
+        wash: '#eef2ff',
+        accent: '#818cf8'
+      },
+      navy: {
+        primary: '#1d4ed8',
+        deep: '#0f172a',
+        soft: '#cbd5e1',
+        wash: '#f8fafc',
+        accent: '#38bdf8'
+      }
+    };
+
+    const state = {
+      sourceImage: null,
+      loadedShotImages: [],
+      shots: [],
+      template: 'bunny-gingham',
+      theme: 'cobalt',
+      style: 'soft-pastel',
+      showDecor: true,
+      caption: 'BLUE DAY // SCAN BOOTH',
+      showDateStamp: true,
+      soundEnabled: true,
+      isScanning: false,
+      stickers: [
+        { id: 1, glyph: '🎀', x: 0.84, y: 0.12 },
+        { id: 2, glyph: '✨', x: 0.16, y: 0.88 }
+      ],
+      draggingStickerId: null
+    };
+
+    const fileInput = document.getElementById('file-input');
+    const dropZone = document.getElementById('drop-zone');
+    const browseBtn = document.getElementById('browse-btn');
+    const changePhotoBtn = document.getElementById('change-photo-btn');
+    const sampleBtn = document.getElementById('sample-btn');
+    const sourcePreview = document.getElementById('source-preview');
+    const emptyState = document.getElementById('empty-state');
+    const scannerOverlay = document.getElementById('scanner-overlay');
+    const flashOverlay = document.getElementById('flash-overlay');
+    const scanCaptureBtn = document.getElementById('scan-capture-btn');
+    const scanBtnLabel = document.getElementById('scan-btn-label');
+    const scanCounter = document.getElementById('scan-counter');
+    const shotsTray = document.getElementById('shots-tray');
+    const clearShotsBtn = document.getElementById('clear-shots-btn');
+    const decorToggle = document.getElementById('decor-toggle');
+    const captionInput = document.getElementById('caption-input');
+    const dateStampCheckbox = document.getElementById('date-stamp-checkbox');
+    const stickersLayer = document.getElementById('stickers-layer');
+    const clearStickersBtn = document.getElementById('clear-stickers-btn');
+    const boothCanvas = document.getElementById('booth-canvas');
+    const ctx = boothCanvas.getContext('2d');
+    const downloadPngBtn = document.getElementById('download-png-btn');
+    const soundToggleBtn = document.getElementById('sound-toggle-btn');
+    const soundIcon = document.getElementById('sound-icon');
+    const soundLabel = document.getElementById('sound-label');
+    const statusDot = document.getElementById('status-dot');
+    const statusText = document.getElementById('status-text');
+    const messageBanner = document.getElementById('message-banner');
+    const messageText = document.getElementById('message-text');
+    const closeMessageBtn = document.getElementById('close-message-btn');
+
+    let audioCtx = null;
+
+    function showMessage(msg, type = 'info') {
+      messageText.textContent = msg;
+      messageBanner.className = 'mb-4 px-4 py-2.5 rounded-xl border text-xs sm:text-sm font-medium flex items-center justify-between gap-3 ' + (
+        type === 'error'
+          ? 'bg-rose-950/80 border-rose-700 text-rose-200'
+          : 'bg-slate-900 border-sky-700/70 text-sky-200'
+      );
+      messageBanner.classList.remove('hidden');
+    }
+
+    closeMessageBtn.addEventListener('click', () => messageBanner.classList.add('hidden'));
+
+    function setStatus(label, colorClass = 'bg-emerald-400') {
+      statusText.textContent = label;
+      statusDot.className = `w-2 h-2 rounded-full ${colorClass} ${state.isScanning ? 'animate-ping' : 'animate-pulse'}`;
+    }
+
+    function playSound(kind) {
+      if (!state.soundEnabled) return;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          audioCtx = new AudioContextClass();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        if (kind === 'scan') {
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(340, now);
+          osc.frequency.exponentialRampToValueAtTime(1180, now + 0.75);
+          osc.frequency.exponentialRampToValueAtTime(420, now + 1.45);
+          gain.gain.setValueAtTime(0.05, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 1.52);
+        } else {
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(920, now);
+          osc.frequency.exponentialRampToValueAtTime(140, now + 0.11);
+          gain.gain.setValueAtTime(0.14, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.13);
+        }
+      } catch (_) {}
+    }
+
+    soundToggleBtn.addEventListener('click', () => {
+      state.soundEnabled = !state.soundEnabled;
+      soundToggleBtn.setAttribute('aria-pressed', String(state.soundEnabled));
+      soundIcon.textContent = state.soundEnabled ? '🔊' : '🔇';
+      soundLabel.textContent = state.soundEnabled ? 'SFX On' : 'SFX Off';
+    });
+
+    function createSamplePhotoDataUrl() {
+      const c = document.createElement('canvas');
+      c.width = 800;
+      c.height = 600;
+      const s = c.getContext('2d');
+      const g = s.createLinearGradient(0, 0, 800, 600);
+      g.addColorStop(0, '#bfdbfe');
+      g.addColorStop(0.55, '#60a5fa');
+      g.addColorStop(1, '#1d4ed8');
+      s.fillStyle = g;
+      s.fillRect(0, 0, 800, 600);
+
+      s.fillStyle = 'rgba(255,255,255,0.35)';
+      s.beginPath();
+      s.arc(400, 290, 125, 0, Math.PI * 2);
+      s.fill();
+
+      s.fillStyle = '#0f172a';
+      s.font = 'bold 34px monospace';
+      s.textAlign = 'center';
+      s.fillText('BLUE SCAN SAMPLE', 400, 120);
+      s.font = '18px monospace';
+      s.fillText('READY FOR BOOTH TEMPLATES', 400, 158);
+      return c.toDataURL('image/png');
+    }
+
+    function loadImageFromSrc(src) {
+      const img = new Image();
+      img.onload = () => {
+        state.sourceImage = img;
+        sourcePreview.src = src;
+        sourcePreview.classList.remove('hidden');
+        emptyState.classList.add('hidden');
+        setStatus('PHOTO LOADED // READY TO SCAN', 'bg-amber-400');
+        syncShotImagesAndRender();
+      };
+      img.onerror = () => {
+        showMessage('Could not load that image. Please try another file.', 'error');
+        setStatus('LOAD ERROR', 'bg-rose-500');
+      };
+      img.src = src;
+    }
+
+    function handleFile(file) {
+      if (!file) return;
+      if (!file.type.startsWith('image/')) {
+        showMessage('Please upload a valid image file (PNG, JPG, WEBP).', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        if (typeof e.target?.result === 'string') {
+          loadImageFromSrc(e.target.result);
+          showMessage(`Loaded "${file.name}" into scanner bed.`);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    browseBtn.addEventListener('click', () => fileInput.click());
+    changePhotoBtn.addEventListener('click', () => fileInput.click());
+    sampleBtn.addEventListener('click', () => {
+      loadImageFromSrc(createSamplePhotoDataUrl());
+      showMessage('Loaded built-in sample photo into scanner bed.');
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (file) handleFile(file);
+      fileInput.value = '';
+    });
+
+    dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropZone.classList.add('border-sky-400');
+    });
+    dropZone.addEventListener('dragleave', () => dropZone.classList.remove('border-sky-400'));
+    dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropZone.classList.remove('border-sky-400');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleFile(file);
+    });
+
+    function runOpticalScan() {
+      if (state.isScanning) return;
+      if (!state.sourceImage) {
+        loadImageFromSrc(createSamplePhotoDataUrl());
+        showMessage('Loaded sample photo first — click Scan & Capture Shot again!');
+        return;
+      }
+
+      state.isScanning = true;
+      scanCaptureBtn.disabled = true;
+      scanBtnLabel.textContent = 'Scanning...';
+      scannerOverlay.classList.remove('hidden');
+      setStatus('LASER SWEEP IN PROGRESS', 'bg-rose-500');
+      playSound('scan');
+
+      setTimeout(() => {
+        playSound('shutter');
+        flashOverlay.classList.remove('hidden');
+        flashOverlay.style.opacity = '0.85';
+
+        const snapCanvas = document.createElement('canvas');
+        snapCanvas.width = 640;
+        snapCanvas.height = 480;
+        const sctx = snapCanvas.getContext('2d');
+
+        const shotIdx = state.shots.length;
+        const zoom = 1 + (shotIdx % 3) * 0.08;
+        const sw = state.sourceImage.width / zoom;
+        const sh = state.sourceImage.height / zoom;
+        const panX = ((shotIdx * 0.23) % 0.7) * Math.max(0, state.sourceImage.width - sw);
+        const panY = ((shotIdx * 0.17) % 0.6) * Math.max(0, state.sourceImage.height - sh);
+
+        sctx.drawImage(state.sourceImage, panX, panY, sw, sh, 0, 0, snapCanvas.width, snapCanvas.height);
+        const shotDataUrl = snapCanvas.toDataURL('image/png');
+
+        if (state.shots.length >= 4) state.shots.shift();
+        state.shots.push(shotDataUrl);
+
+        setTimeout(() => {
+          flashOverlay.style.opacity = '0';
+          setTimeout(() => flashOverlay.classList.add('hidden'), 200);
+        }, 90);
+
+        scannerOverlay.classList.add('hidden');
+        state.isScanning = false;
+        scanCaptureBtn.disabled = false;
+        scanBtnLabel.textContent = 'Scan & Capture Shot';
+        setStatus(`CAPTURED SHOT ${state.shots.length}/4`, 'bg-emerald-400');
+
+        renderShotsTray();
+        syncShotImagesAndRender();
+      }, 1500);
+    }
+
+    scanCaptureBtn.addEventListener('click', runOpticalScan);
+
+    clearShotsBtn.addEventListener('click', () => {
+      state.shots = [];
+      state.loadedShotImages = [];
+      renderShotsTray();
+      renderBoothCanvas();
+      setStatus('SHOTS CLEARED', 'bg-slate-400');
+    });
+
+    function renderShotsTray() {
+      scanCounter.textContent = `SCANS: ${state.shots.length} / 4`;
+      shotsTray.innerHTML = '';
+      for (let i = 0; i < 4; i++) {
+        const slot = document.createElement('div');
+        slot.className = 'aspect-[4/3] rounded-xl border border-slate-800 bg-slate-950 overflow-hidden flex items-center justify-center text-[11px] font-mono-booth text-slate-500';
+        if (state.shots[i]) {
+          const img = document.createElement('img');
+          img.src = state.shots[i];
+          img.alt = `Scanned shot ${i + 1}`;
+          img.className = 'w-full h-full object-cover';
+          slot.appendChild(img);
+        } else {
+          slot.textContent = `0${i + 1}`;
+        }
+        shotsTray.appendChild(slot);
+      }
+    }
+
+    function syncShotImagesAndRender() {
+      if (!state.shots.length) {
+        state.loadedShotImages = [];
+        renderBoothCanvas();
+        return;
+      }
+      let remaining = state.shots.length;
+      const imgs = new Array(state.shots.length);
+      state.shots.forEach((src, idx) => {
+        const im = new Image();
+        im.onload = () => {
+          imgs[idx] = im;
+          remaining -= 1;
+          if (remaining === 0) {
+            state.loadedShotImages = imgs;
+            renderBoothCanvas();
+          }
+        };
+        im.src = src;
+      });
+    }
+
+    function getCanvasFilterString(styleKey) {
+      switch (styleKey) {
+        case 'classic-bw': return 'grayscale(100%) contrast(125%) brightness(98%)';
+        case 'warm-vintage': return 'sepia(45%) contrast(106%) brightness(103%) saturate(118%)';
+        case 'neon-pop': return 'contrast(135%) saturate(185%) hue-rotate(-12deg)';
+        case 'soft-pastel': return 'brightness(112%) contrast(88%) saturate(85%)';
+        case 'film-grain': return 'contrast(116%) sepia(18%) saturate(110%)';
+        default: return 'none';
+      }
+    }
+
+    function updateActiveControls() {
+      document.querySelectorAll('.tpl-btn').forEach((btn) => {
+        const active = btn.dataset.template === state.template;
+        btn.className = `tpl-btn tactile-btn text-left px-3 py-2.5 rounded-xl border text-xs cursor-pointer ${
+          active
+            ? 'border-sky-400 bg-sky-500/20 text-sky-100'
+            : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:border-slate-500'
+        }`;
+      });
+
+      document.querySelectorAll('.style-btn').forEach((btn) => {
+        const active = btn.dataset.style === state.style;
+        btn.className = `style-btn tactile-btn px-2.5 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
+          active
+            ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+            : 'border-slate-700 bg-slate-800/80 text-slate-300 hover:border-slate-500'
+        }`;
+      });
+
+      document.querySelectorAll('.theme-btn').forEach((btn) => {
+        btn.classList.toggle('border-white', btn.dataset.theme === state.theme);
+        btn.classList.toggle('border-transparent', btn.dataset.theme !== state.theme);
+      });
+    }
+
+    document.querySelectorAll('.tpl-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.template = btn.dataset.template;
+        updateActiveControls();
+        renderBoothCanvas();
+      });
+    });
+
+    document.querySelectorAll('.theme-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.theme = btn.dataset.theme;
+        updateActiveControls();
+        renderBoothCanvas();
+      });
+    });
+
+    document.querySelectorAll('.style-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.style = btn.dataset.style;
+        updateActiveControls();
+        renderBoothCanvas();
+      });
+    });
+
+    decorToggle.addEventListener('change', (e) => {
+      state.showDecor = e.target.checked;
+      renderBoothCanvas();
+    });
+
+    captionInput.addEventListener('input', (e) => {
+      state.caption = e.target.value;
+      renderBoothCanvas();
+    });
+
+    dateStampCheckbox.addEventListener('change', (e) => {
+      state.showDateStamp = e.target.checked;
+      renderBoothCanvas();
+    });
+
+    // Stickers
+    function renderStickersDom() {
+      stickersLayer.innerHTML = '';
+      state.stickers.forEach((st) => {
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.textContent = st.glyph;
+        el.title = 'Drag to move sticker';
+        el.className = 'pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 text-2xl sm:text-3xl drop-shadow cursor-grab active:cursor-grabbing select-none';
+        el.style.left = `${st.x * 100}%`;
+        el.style.top = `${st.y * 100}%`;
+
+        el.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          state.draggingStickerId = st.id;
+          el.setPointerCapture(e.pointerId);
+        });
+
+        el.addEventListener('pointermove', (e) => {
+          if (state.draggingStickerId !== st.id) return;
+          const rect = stickersLayer.getBoundingClientRect();
+          if (!rect.width || !rect.height) return;
+          const nx = Math.max(0.06, Math.min(0.94, (e.clientX - rect.left) / rect.width));
+          const ny = Math.max(0.06, Math.min(0.94, (e.clientY - rect.top) / rect.height));
+          st.x = nx;
+          st.y = ny;
+          el.style.left = `${nx * 100}%`;
+          el.style.top = `${ny * 100}%`;
+          renderBoothCanvas();
+        });
+
+        el.addEventListener('pointerup', () => {
+          state.draggingStickerId = null;
+        });
+
+        stickersLayer.appendChild(el);
+      });
+    }
+
+    document.querySelectorAll('.sticker-add-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const nextId = state.stickers.length ? Math.max(...state.stickers.map((s) => s.id)) + 1 : 1;
+        state.stickers.push({
+          id: nextId,
+          glyph: btn.dataset.sticker,
+          x: 0.35 + ((nextId * 0.13) % 0.4),
+          y: 0.3 + ((nextId * 0.17) % 0.45)
+        });
+        renderStickersDom();
+        renderBoothCanvas();
+      });
+    });
+
+    clearStickersBtn.addEventListener('click', () => {
+      state.stickers = [];
+      renderStickersDom();
+      renderBoothCanvas();
+    });
+
+    // Canvas Drawing Helpers
+    function drawCoverImage(img, x, y, w, h, filterStr) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.filter = filterStr;
+
+      const imgRatio = img.width / img.height;
+      const boxRatio = w / h;
+      let dw = w;
+      let dh = h;
+      let dx = x;
+      let dy = y;
+      if (imgRatio > boxRatio) {
+        dw = h * imgRatio;
+        dx = x - (dw - w) / 2;
+      } else {
+        dh = w / imgRatio;
+        dy = y - (dh - h) / 2;
+      }
+      ctx.drawImage(img, dx, dy, dw, dh);
+      ctx.restore();
+    }
+
+    function drawSlotPlaceholder(x, y, w, h, index, palette) {
+      ctx.save();
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeStyle = palette.accent;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = 'bold 22px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(`SCAN SLOT 0${index + 1}`, x + w / 2, y + h / 2);
+      ctx.restore();
+    }
+
+    function drawGinghamPatch(x, y, w, h, mainColor, lightColor) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, w, h);
+      ctx.clip();
+      ctx.fillStyle = lightColor;
+      ctx.fillRect(x, y, w, h);
+      const cell = 22;
+      ctx.fillStyle = mainColor;
+      ctx.globalAlpha = 0.28;
+      for (let gx = x; gx < x + w; gx += cell * 2) {
+        ctx.fillRect(gx, y, cell, h);
+      }
+      for (let gy = y; gy < y + h; gy += cell * 2) {
+        ctx.fillRect(x, gy, w, cell);
+      }
+      ctx.restore();
+    }
+
+    function drawTemplateBackground(palette) {
+      const W = boothCanvas.width;
+      const H = boothCanvas.height;
+      ctx.clearRect(0, 0, W, H);
+
+      if (state.template === 'bunny-gingham') {
+        // Corduroy deep blue top + gingham + lined note paper
+        ctx.fillStyle = palette.deep;
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+        ctx.lineWidth = 3;
+        for (let x = 6; x < W; x += 12) {
+          ctx.beginPath();
+          ctx.moveTo(x, 0);
+          ctx.lineTo(x, H);
+          ctx.stroke();
+        }
+        drawGinghamPatch(W * 0.62, 0, W * 0.38, 260, palette.primary, palette.soft);
+        drawGinghamPatch(0, H * 0.78, W * 0.55, H * 0.22, palette.primary, palette.soft);
+
+        // Notebook paper sheet
+        ctx.fillStyle = palette.wash;
+        ctx.fillRect(28, 270, W - 56, 770);
+        ctx.strokeStyle = 'rgba(59, 130, 246, 0.22)';
+        ctx.lineWidth = 2;
+        for (let ly = 320; ly < 1010; ly += 32) {
+          ctx.beginPath();
+          ctx.moveTo(40, ly);
+          ctx.lineTo(W - 40, ly);
+          ctx.stroke();
+        }
+      } else if (state.template === 'plush-lace') {
+        const grad = ctx.createLinearGradient(0, 0, W, H);
+        grad.addColorStop(0, palette.soft);
+        grad.addColorStop(0.5, palette.wash);
+        grad.addColorStop(1, '#dbeafe');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Soft plush grain dots
+        ctx.fillStyle = 'rgba(255,255,255,0.45)';
+        for (let i = 0; i < 420; i++) {
+          const rx = ((i * 97) % (W - 20)) + 10;
+          const ry = ((i * 151) % (H - 20)) + 10;
+          ctx.beginPath();
+          ctx.arc(rx, ry, (i % 3) + 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (state.template === 'gingham-polaroid') {
+        // Vertical blue stripes + gingham collage
+        ctx.fillStyle = palette.wash;
+        ctx.fillRect(0, 0, W, H);
+        ctx.fillStyle = palette.soft;
+        for (let sx = 0; sx < W; sx += 56) {
+          ctx.fillRect(sx, 0, 24, H);
+        }
+        drawGinghamPatch(48, 175, 420, 460, palette.primary, palette.wash);
+      } else {
+        // Classic strip
+        ctx.fillStyle = palette.soft;
+        ctx.fillRect(0, 0, W, H);
+        ctx.strokeStyle = palette.primary;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(18, 18, W - 36, H - 36);
+      }
+    }
+
+    function drawPhotoSlots(palette, filterStr) {
+      const W = boothCanvas.width;
+      const slots = [];
+
+      if (state.template === 'bunny-gingham') {
+        // Left mini player frame + right 3-slot strip
+        const playerX = 56;
+        const playerY = 395;
+        const playerW = 215;
+        const playerH = 330;
+        ctx.fillStyle = palette.deep;
+        ctx.beginPath();
+        ctx.roundRect(playerX, playerY, playerW, playerH, 24);
+        ctx.fill();
+
+        const pImgX = playerX + 18;
+        const pImgY = playerY + 18;
+        const pImgW = playerW - 36;
+        const pImgH = 165;
+        slots.push({ x: pImgX, y: pImgY, w: pImgW, h: pImgH });
+
+        // Player bar
+        ctx.fillStyle = palette.wash;
+        ctx.fillRect(pImgX, pImgY + pImgH + 34, pImgW, 6);
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(pImgX + pImgW * 0.45, pImgY + pImgH + 37, 8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3-shot vertical strip on right
+        const stripX = 335;
+        const stripY = 230;
+        const stripW = 325;
+        const stripH = 830;
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(stripX, stripY, stripW, stripH);
+        ctx.strokeStyle = palette.deep;
+        ctx.lineWidth = 4;
+        ctx.strokeRect(stripX, stripY, stripW, stripH);
+
+        for (let i = 0; i < 3; i++) {
+          slots.push({
+            x: stripX + 24,
+            y: stripY + 24 + i * 264,
+            w: stripW - 48,
+            h: 235
+          });
+        }
+      } else if (state.template === 'plush-lace') {
+        // Music header box + 3 ruffled lace frames
+        ctx.fillStyle = 'rgba(255,255,255,0.86)';
+        ctx.beginPath();
+        ctx.roundRect(36, 36, 360, 128, 22);
+        ctx.fill();
+        ctx.fillStyle = palette.deep;
+        ctx.font = 'bold 20px sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('♪ Blue Day Mix', 60, 82);
+        ctx.fillStyle = '#64748b';
+        ctx.font = '14px monospace';
+        ctx.fillText('01:34 ━━━━━━●━━━ -02:04', 60, 124);
+
+        const laceBoxes = [
+          { x: 415, y: 55, w: 265, h: 315 },
+          { x: 45, y: 380, w: 275, h: 330 },
+          { x: 390, y: 720, w: 285, h: 335 }
+        ];
+        laceBoxes.forEach((b) => {
+          ctx.fillStyle = palette.accent;
+          ctx.beginPath();
+          ctx.roundRect(b.x - 14, b.y - 14, b.w + 28, b.h + 28, 28);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(b.x, b.y, b.w, b.h);
+          slots.push({ x: b.x + 14, y: b.y + 14, w: b.w - 28, h: b.h - 28 });
+        });
+      } else if (state.template === 'gingham-polaroid') {
+        const polars = [
+          { x: 85, y: 120, w: 320, h: 370, tilt: -0.06 },
+          { x: 115, y: 565, w: 330, h: 380, tilt: 0.05 }
+        ];
+        polars.forEach((p) => {
+          ctx.save();
+          ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
+          ctx.rotate(p.tilt);
+          ctx.fillStyle = '#ffffff';
+          ctx.shadowColor = 'rgba(15,23,42,0.18)';
+          ctx.shadowBlur = 18;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.shadowBlur = 0;
+          slots.push({
+            x: -p.w / 2 + 22,
+            y: -p.h / 2 + 22,
+            w: p.w - 44,
+            h: p.h - 90,
+            transform: () => {
+              ctx.translate(p.x + p.w / 2, p.y + p.h / 2);
+              ctx.rotate(p.tilt);
+            }
+          });
+          ctx.restore();
+        });
+      } else {
+        for (let i = 0; i < 4; i++) {
+          slots.push({
+            x: 90,
+            y: 75 + i * 255,
+            w: W - 180,
+            h: 225
+          });
+        }
+      }
+
+      slots.forEach((slot, idx) => {
+        const img = state.loadedShotImages[idx] || state.sourceImage;
+        ctx.save();
+        if (slot.transform) slot.transform();
+        if (img) {
+          drawCoverImage(img, slot.x, slot.y, slot.w, slot.h, filterStr);
+        } else {
+          drawSlotPlaceholder(slot.x, slot.y, slot.w, slot.h, idx, palette);
+        }
+        ctx.restore();
+      });
+    }
+
+    function drawTemplateDecorations(palette) {
+      if (!state.showDecor) return;
+      const W = boothCanvas.width;
+      const H = boothCanvas.height;
+
+      ctx.save();
+      ctx.font = '54px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      if (state.template === 'bunny-gingham') {
+        // Cloud note card top-right-center
+        ctx.fillStyle = palette.wash;
+        ctx.strokeStyle = palette.deep;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.roundRect(245, 42, 265, 130, 36);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillText('🐰', 135, 140);
+        ctx.fillText('🌷', 275, 1145);
+        ctx.fillText('🎀', 585, 1145);
+        ctx.fillText('⭐', 95, 290);
+      } else if (state.template === 'plush-lace') {
+        ctx.fillText('🎀', 360, 620);
+        ctx.fillText('🦋', 240, 815);
+        ctx.fillText('🌷', 140, 1040);
+        ctx.fillText('🐱', 535, 520);
+      } else if (state.template === 'gingham-polaroid') {
+        // Note card & camera badge
+        ctx.fillStyle = '#ffffff';
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.lineWidth = 2;
+        ctx.fillRect(435, 360, 245, 215);
+        ctx.strokeRect(435, 360, 245, 215);
+
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'italic 18px Georgia, serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('captured in blue', 455, 405);
+        ctx.fillText('scan memories', 455, 435);
+        ctx.fillText('sweet & simple.', 455, 465);
+
+        ctx.font = '56px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('⭐', 555, 120);
+        ctx.fillText('🎀', 65, 470);
+        ctx.fillText('📷', 555, 1085);
+      }
+      ctx.restore();
+    }
+
+    function drawCaptionAndStamp(palette) {
+      const W = boothCanvas.width;
+      const H = boothCanvas.height;
+      ctx.save();
+
+      if (state.caption.trim()) {
+        ctx.fillStyle = palette.deep;
+        ctx.beginPath();
+        ctx.roundRect(44, H - 155, W - 88, 56, 16);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = 'bold 24px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(state.caption.trim().toUpperCase(), W / 2, H - 127);
+      }
+
+      if (state.showDateStamp) {
+        const now = new Date();
+        const stamp = now.toISOString().slice(0, 16).replace('T', ' ');
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 18px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(`OPTICAL // ${stamp}`, W / 2, H - 56);
+      }
+
+      ctx.restore();
+    }
+
+    function drawUserStickers() {
+      const W = boothCanvas.width;
+      const H = boothCanvas.height;
+      ctx.save();
+      ctx.font = '56px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      state.stickers.forEach((st) => {
+        ctx.fillText(st.glyph, st.x * W, st.y * H);
+      });
+      ctx.restore();
+    }
+
+    function renderBoothCanvas() {
+      const palette = THEMES[state.theme] || THEMES.cobalt;
+      const filterStr = getCanvasFilterString(state.style);
+      drawTemplateBackground(palette);
+      drawPhotoSlots(palette, filterStr);
+      drawTemplateDecorations(palette);
+      drawCaptionAndStamp(palette);
+      drawUserStickers();
+    }
+
+    downloadPngBtn.addEventListener('click', () => {
+      renderBoothCanvas();
+      const link = document.createElement('a');
+      link.download = `photobooth-${state.template}-${Date.now()}.png`;
+      link.href = boothCanvas.toDataURL('image/png');
+      link.click();
+      showMessage('Downloaded your customizable photobooth PNG!');
+    });
+
+    // Initial boot
+    updateActiveControls();
+    renderShotsTray();
+    renderStickersDom();
+    renderBoothCanvas();
+  </script>
+</body>
+</html>
